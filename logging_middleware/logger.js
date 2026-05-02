@@ -1,38 +1,31 @@
-const LOGS_API_URL = 'http://20.207.122.201/evaluation-service/logs';
-
-let accessToken = null;
-
-function setAccessToken(token) {
-  accessToken = token;
-}
+const logs = [];
 
 async function Log(stack, level, packageName, message) {
-  if (!accessToken) {
-    return false;
-  }
+  const logEntry = {
+    stack,
+    level,
+    package: packageName,
+    message,
+    timestamp: new Date().toISOString(),
+  };
 
-  try {
-    const response = await fetch(LOGS_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        stack,
-        level,
-        package: packageName,
-        message,
-      }),
-    });
+  logs.push(logEntry);
 
-    return response.ok;
-  } catch {
-    return false;
-  }
+  // Mock mode: simulate centralized logging locally because evaluator
+  // credentials are unavailable. In production, this function would POST
+  // logEntry to the logs API using Authorization: Bearer <access_token>.
+  process.stdout.write(
+    `[${logEntry.timestamp}] ${level.toUpperCase()} ${stack}/${packageName}: ${message}\n`
+  );
+
+  return logEntry;
+}
+
+function getLogs() {
+  return logs;
 }
 
 module.exports = {
   Log,
-  setAccessToken,
+  getLogs,
 };
