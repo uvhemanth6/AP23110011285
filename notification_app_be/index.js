@@ -1,8 +1,6 @@
-require('dotenv').config();
-
+const { getAccessToken } = require('./auth');
 const { Log, setAccessToken } = require('../logging_middleware/logger');
 
-const AUTH_API_URL = 'http://20.207.122.201/evaluation-service/auth';
 const NOTIFICATIONS_API_URL =
   'http://20.207.122.201/evaluation-service/notifications';
 
@@ -11,52 +9,6 @@ const TYPE_PRIORITY = {
   Result: 2,
   Event: 1,
 };
-
-function getAuthPayload() {
-  return {
-    email: process.env.EVALUATION_EMAIL,
-    name: process.env.EVALUATION_NAME,
-    rollNo: process.env.EVALUATION_ROLL_NO,
-    accessCode: process.env.EVALUATION_ACCESS_CODE,
-    clientID: process.env.EVALUATION_CLIENT_ID,
-    clientSecret: process.env.EVALUATION_CLIENT_SECRET,
-  };
-}
-
-function validateAuthPayload(authPayload) {
-  const missingFields = Object.entries(authPayload)
-    .filter(([, value]) => !value)
-    .map(([key]) => key);
-
-  if (missingFields.length > 0) {
-    throw new Error(`Missing auth values: ${missingFields.join(', ')}`);
-  }
-}
-
-async function authenticate() {
-  const authPayload = getAuthPayload();
-  validateAuthPayload(authPayload);
-
-  const response = await fetch(AUTH_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(authPayload),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Auth request failed with status ${response.status}`);
-  }
-
-  const authData = await response.json();
-
-  if (!authData.access_token) {
-    throw new Error('Auth response did not include access_token');
-  }
-
-  return authData.access_token;
-}
 
 async function fetchNotifications(accessToken) {
   await Log('backend', 'info', 'handler', 'Fetching notifications');
@@ -121,7 +73,7 @@ async function main() {
   let token = null;
 
   try {
-    token = await authenticate();
+    token = await getAccessToken();
     setAccessToken(token);
 
     await Log('backend', 'info', 'auth', 'Authentication successful');
@@ -152,13 +104,13 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch(() => {
+  main().catch((error) => {
+    process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   });
 }
 
 module.exports = {
-  authenticate,
   fetchNotifications,
   getTopNotifications,
   main,
