@@ -1,14 +1,38 @@
-function logger(message) {
-  const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${message}`);
+const LOGS_API_URL = 'http://20.207.122.201/evaluation-service/logs';
+
+let accessToken = null;
+
+function setAccessToken(token) {
+  accessToken = token;
 }
 
-module.exports = logger;
+async function Log(stack, level, packageName, message) {
+  if (!accessToken) {
+    return false;
+  }
 
-/*
-Example usage:
+  try {
+    const response = await fetch(LOGS_API_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        stack,
+        level,
+        package: packageName,
+        message,
+      }),
+    });
 
-const logger = require('./logging_middleware/logger');
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
-logger('Notification service started');
-*/
+module.exports = {
+  Log,
+  setAccessToken,
+};
